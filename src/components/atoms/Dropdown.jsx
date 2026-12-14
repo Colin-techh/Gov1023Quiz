@@ -1,19 +1,17 @@
 import './Dropdown.css';
-import { useState, useEffect } from 'react';
-function Dropdown({onChange, list}) {
-    const [authors, setAuthors] = useState(list);
+import { useEffect, useMemo } from 'react';
 
-    useEffect(() => {
-        if(list) {
-            setAuthors([...new Set(list.map(obj => obj.author))]);
-            // Initialize initial guess
-            onChange(authors[0]);
-        }
+function Dropdown({onChange, list}) {
+    const authors = useMemo(() => {
+        if (!list) return [];
+
+        return [...new Set(list.map(({ author }) => author))]
+            .sort((first, second) => first.localeCompare(second));
     }, [list]);
 
-    if(!authors) {
-        return;
-    }
+    useEffect(() => {
+        if (authors.length) onChange(authors[0]);
+    }, [authors, onChange]);
 
     return(
         <div className="dropdown-wrapper">
