@@ -6,11 +6,63 @@ import { useState, useEffect} from "react";
 import Head from "../../atoms/Head";
 import { supabase } from "../../../lib/supabaseClient";
 
-async function getRandomObjectFrom(listOfFileNames) {
-    
-    let indexOfFileName = Math.floor(Math.random() * listOfFileNames.length) 
-    
-    return listOfFileNames[indexOfFileName];
+// Repeated entries intentionally give Voltaire and Hume two shares of the
+// featured-author pool.
+const FEATURED_AUTHOR_SLOTS = [
+    "Cornford",
+    "Coke",
+    "Hobbes",
+    "Leibniz",
+    "Voltaire",
+    "Voltaire",
+    "Hume",
+    "Hume",
+    "Wollstonecraft",
+    "Burke",
+    "DeMaistre",
+    "Hagel",
+];
+
+const FEATURED_TEXT_SHARE = 0.10;
+
+function getRandomObjectFrom(items) {
+    return items[Math.floor(Math.random() * items.length)];
+}
+
+function normalizedAuthorName(name) {
+    return name
+        .toLowerCase()
+        .replace(/wollstonecraft/g, "wolstonecraft")
+        .replace(/hegel/g, "hagel")
+        .replace(/[^a-z0-9]/g, "");
+}
+
+function authorMatchesSlot(author, slot) {
+    return normalizedAuthorName(author).includes(normalizedAuthorName(slot));
+}
+
+function pickQuizAuthor(authors) {
+    const featuredAuthors = FEATURED_AUTHOR_SLOTS.map(slot =>
+        authors.find(({ author }) => authorMatchesSlot(author, slot))
+    );
+
+    // Keep the configured probability reliable instead of silently assigning a
+    // share to an author that is absent from the database.
+    if (featuredAuthors.some(author => !author)) {
+        console.warn("Unable to find every featured author; using the default author distribution.");
+        return getRandomObjectFrom(authors);
+    }
+
+    const featuredAuthorNames = new Set(featuredAuthors.map(({ author }) => author));
+    const otherAuthors = authors.filter(({ author }) => !featuredAuthorNames.has(author));
+
+    if (otherAuthors.length === 0) {
+        return getRandomObjectFrom(featuredAuthors);
+    }
+
+    return Math.random() < FEATURED_TEXT_SHARE
+        ? getRandomObjectFrom(featuredAuthors)
+        : getRandomObjectFrom(otherAuthors);
 }
 async function pickRandomTextFromAuthor(author) {
     const {data, error} = await supabase
@@ -52,9 +104,8 @@ function Quiz() {
     useEffect(() => {
         
         getAuthorList().then(response => {
-            
             setList(response);
-            return getRandomObjectFrom(response);
+            return pickQuizAuthor(response);
         })
         .then((authorName) => {
             setAuthorPlain(authorName.author);
@@ -75,10 +126,9 @@ function Quiz() {
     }
 
     const nextPassage = () => {
-        getRandomObjectFrom(list).then(res => {
-            setAuthorPlain(res.author);
-            return pickRandomTextFromAuthor(res.author);
-        })
+        const selectedAuthor = pickQuizAuthor(list);
+        setAuthorPlain(selectedAuthor.author);
+        pickRandomTextFromAuthor(selectedAuthor.author)
         .then(textName => {
             setFileName(textName);
         });
