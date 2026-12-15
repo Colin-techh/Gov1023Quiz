@@ -19,11 +19,10 @@ const FEATURED_AUTHOR_SLOTS = [
     "Hume",
     "Wollstonecraft",
     "Burke",
-    "DeMaistre",
-    "Hagel",
+    "DeMaistre"
 ];
 
-const FEATURED_TEXT_SHARE = 0.10;
+const FEATURED_TEXT_SHARE = 0;
 
 function getRandomObjectFrom(items) {
     return items[Math.floor(Math.random() * items.length)];
